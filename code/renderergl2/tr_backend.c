@@ -1508,6 +1508,15 @@ static void RB_TakeStateFromFrontend( void )
 #define GL_RENDERBUFFER_WIDTH 0x8D42
 #define GL_RENDERBUFFER_HEIGHT 0x8D43
 #endif
+#ifndef GL_VIEWPORT
+#define GL_VIEWPORT 0x0BA2
+#endif
+#ifndef GL_SCISSOR_BOX
+#define GL_SCISSOR_BOX 0x0C10
+#endif
+#ifndef GL_TEXTURE
+#define GL_TEXTURE 0x1702
+#endif
 GLuint GLimp_DefaultFramebuffer(void);
 static void RB_ProbeGLState( const char *where )
 {
