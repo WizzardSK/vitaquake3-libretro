@@ -11,7 +11,7 @@ jobs:
         run: |
           docker run --rm --user root -v "$PWD":/src -w /src reallibretroretroarch/libretro-build-libounce-devkitpro bash -c '
             git config --global --add safe.directory "*"
-            source $DEVKITPRO/switch2vars.sh
+            export OUNCE_SHARED=1; source $DEVKITPRO/switch2vars.sh
             make platform=libounce -j$(nproc) > make.log 2>&1; rc=$?
             grep -E "error:" make.log | sort | uniq -c | head -40
             grep -B2 "undefined reference" make.log | head -30; tail -3 make.log
