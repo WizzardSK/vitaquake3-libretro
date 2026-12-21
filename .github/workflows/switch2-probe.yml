@@ -1,0 +1,23 @@
+name: switch 2 probe
+on:
+  push:
+    branches: [switch2-gl-probe]
+jobs:
+  libounce:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: |
+          docker run --rm --user root -v "$PWD":/src -w /src reallibretroretroarch/libretro-build-libounce-devkitpro bash -c '
+            git config --global --add safe.directory "*"
+            source $DEVKITPRO/switch2vars.sh
+            make platform=libounce -j$(nproc) > make.log 2>&1; rc=$?
+            grep -E "error:" make.log | sort | uniq -c | head -40
+            tail -3 make.log
+            [ $rc = 0 ] || exit $rc
+            ls -la *.nro'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vitaquake3_libretro_libounce
+          path: '*.nro'

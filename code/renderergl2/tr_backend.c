@@ -1480,6 +1480,98 @@ static void RB_TakeStateFromFrontend( void )
 }
 #endif
 
+#ifdef __LIBRETRO__
+/* Switch 2 probe: the picture is drawn into 640x480 pixels at the top left
+ * of the frame there, whatever the resolution. What the core draws into and
+ * with: the framebuffers, their size, the viewport and the scissor box. */
+#ifndef GL_DRAW_FRAMEBUFFER_BINDING
+#define GL_DRAW_FRAMEBUFFER_BINDING 0x8CA6
+#endif
+#ifndef GL_READ_FRAMEBUFFER_BINDING
+#define GL_READ_FRAMEBUFFER_BINDING 0x8CAA
+#endif
+#ifndef GL_RENDERBUFFER_BINDING
+#define GL_RENDERBUFFER_BINDING 0x8CA7
+#endif
+#ifndef GL_TEXTURE_BINDING_2D
+#define GL_TEXTURE_BINDING_2D 0x8069
+#endif
+#ifndef GL_TEXTURE_WIDTH
+#define GL_TEXTURE_WIDTH 0x1000
+#define GL_TEXTURE_HEIGHT 0x1001
+#endif
+#ifndef GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE
+#define GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE 0x8CD0
+#define GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME 0x8CD1
+#endif
+#ifndef GL_RENDERBUFFER_WIDTH
+#define GL_RENDERBUFFER_WIDTH 0x8D42
+#define GL_RENDERBUFFER_HEIGHT 0x8D43
+#endif
+GLuint GLimp_DefaultFramebuffer(void);
+static void RB_ProbeGLState( const char *where )
+{
+	static int frames;
+	static void ( APIENTRY *getAttach )( GLenum, GLenum, GLenum, GLint * );
+	static void ( APIENTRY *getTexLevel )( GLenum, GLint, GLenum, GLint * );
+	static void ( APIENTRY *getRenderbuffer )( GLenum, GLenum, GLint * );
+	static GLboolean ( APIENTRY *isEnabled )( GLenum );
+	GLint draw = 0, read = 0, vp[4] = { 0 }, sc[4] = { 0 }, type = 0, name = 0, w = -1, h = -1, tex = 0;
+	GLuint def = GLimp_DefaultFramebuffer();
+
+	if ( frames > 12 && ( frames % 600 ) )
+		return;
+
+	if ( !getAttach )
+	{
+		getAttach = GLimp_GetProcAddress( "glGetFramebufferAttachmentParameteriv" );
+		getTexLevel = GLimp_GetProcAddress( "glGetTexLevelParameteriv" );
+		getRenderbuffer = GLimp_GetProcAddress( "glGetRenderbufferParameteriv" );
+		isEnabled = GLimp_GetProcAddress( "glIsEnabled" );
+	}
+
+	qglGetIntegerv( GL_DRAW_FRAMEBUFFER_BINDING, &draw );
+	qglGetIntegerv( GL_READ_FRAMEBUFFER_BINDING, &read );
+	qglGetIntegerv( GL_VIEWPORT, vp );
+	qglGetIntegerv( GL_SCISSOR_BOX, sc );
+
+	/* the size of the frontend's framebuffer's colour attachment */
+	if ( getAttach && def )
+	{
+		qglBindFramebuffer( GL_DRAW_FRAMEBUFFER, def );
+		getAttach( GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &type );
+		getAttach( GL_DRAW_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &name );
+		qglBindFramebuffer( GL_DRAW_FRAMEBUFFER, draw );
+		if ( type == GL_TEXTURE && getTexLevel )
+		{
+			qglGetIntegerv( GL_TEXTURE_BINDING_2D, &tex );
+			qglBindTexture( GL_TEXTURE_2D, name );
+			getTexLevel( GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &w );
+			getTexLevel( GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &h );
+			qglBindTexture( GL_TEXTURE_2D, tex );
+		}
+		else if ( type == GL_RENDERBUFFER && getRenderbuffer )
+		{
+			qglGetIntegerv( GL_RENDERBUFFER_BINDING, &tex );
+			qglBindRenderbuffer( GL_RENDERBUFFER, name );
+			getRenderbuffer( GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &w );
+			getRenderbuffer( GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &h );
+			qglBindRenderbuffer( GL_RENDERBUFFER, tex );
+		}
+	}
+
+	ri.Printf( PRINT_ALL, "GL probe %d %s: draw fb %d read fb %d, frontend fb %u (%s %d, %dx%d), viewport %d %d %d %d, scissor %s %d %d %d %d, vid %dx%d, render fbo %s %dx%d, frontend context %d\n",
+		frames, where, draw, read, def,
+		type == GL_TEXTURE ? "texture" : type == GL_RENDERBUFFER ? "renderbuffer" : type ? "other" : "none", name, w, h,
+		vp[0], vp[1], vp[2], vp[3], !isEnabled ? "?" : isEnabled( GL_SCISSOR_TEST ) ? "on" : "off", sc[0], sc[1], sc[2], sc[3],
+		glConfig.vidWidth, glConfig.vidHeight, tr.renderFbo ? "yes" : "no",
+		tr.renderFbo ? tr.renderFbo->width : 0, tr.renderFbo ? tr.renderFbo->height : 0, glimp_frontend_context );
+
+	if ( !strcmp( where, "after" ) )
+		frames++;
+}
+#endif
+
 /*
 =============
 RB_SwapBuffers
@@ -1519,7 +1611,13 @@ const void	*RB_SwapBuffers( const void *data ) {
 		ri.Hunk_FreeTempMemory( stencilReadback );
 	}
 
+#ifdef __LIBRETRO__
+	RB_ProbeGLState( "before present" );
+#endif
 	RB_PresentToScreen();
+#ifdef __LIBRETRO__
+	RB_ProbeGLState( "after present" );
+#endif
 
 	GLimp_LogComment( "***************** RB_SwapBuffers *****************\n\n\n" );
 
@@ -1533,6 +1631,9 @@ const void	*RB_SwapBuffers( const void *data ) {
 	else
 #endif
 	GLimp_EndFrame();
+#ifdef __LIBRETRO__
+	RB_ProbeGLState( "after" );
+#endif
 
 	backEnd.projection2D = qfalse;
 
