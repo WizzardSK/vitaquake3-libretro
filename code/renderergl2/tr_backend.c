@@ -636,6 +636,18 @@ void	RB_SetGL2D (void) {
 	qglScissor( 0, 0, width, height );
 
 	Mat4Ortho(0, width, height, 0, 0, 1, matrix);
+#ifdef __LIBRETRO__
+	{
+		static int probe2D;
+
+		if ( probe2D < 20 ) {
+			probe2D++;
+			ri.Printf( PRINT_ALL, "GL probe 2D %d: %dx%d, fbo %s, ortho %.5f %.5f %.5f %.5f\n",
+				probe2D, width, height, glState.currentFBO ? glState.currentFBO->name : "none",
+				matrix[0], matrix[5], matrix[12], matrix[13] );
+		}
+	}
+#endif
 	GL_SetProjectionMatrix(matrix);
 	Mat4Identity(matrix);
 	GL_SetModelviewMatrix(matrix);
