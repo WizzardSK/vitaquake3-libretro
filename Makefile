@@ -158,7 +158,7 @@ else ifeq ($(platform), libounce)
    SHARED := -shared -Wl,--version-script=$(CORE_DIR)/link.T -Wl,--no-undefined
 
    CFLAGS += $(CPPFLAGS) -DSWITCH=1 -fcommon -DHAVE_LIBNX=1 -D_DEFAULT_SOURCE
-   CFLAGS += -O3 -fomit-frame-pointer -ffast-math
+   CFLAGS += -O3 -fomit-frame-pointer
    CFLAGS += -ffunction-sections -fdata-sections
    CFLAGS += -I$(LIBNX)/include/
 
