@@ -14,7 +14,7 @@ jobs:
             source $DEVKITPRO/switch2vars.sh
             make platform=libounce -j$(nproc) > make.log 2>&1; rc=$?
             grep -E "error:" make.log | sort | uniq -c | head -40
-            tail -3 make.log
+            grep -B2 "undefined reference" make.log | head -30; tail -3 make.log
             [ $rc = 0 ] || exit $rc
             ls -la *.nro'
       - uses: actions/upload-artifact@v4
