@@ -583,7 +583,15 @@ CL_GetGlConfig
 ====================
 */
 static void CL_GetGlconfig( glconfig_t *config ) {
+	static int probes;
 	*config = cls.glconfig;
+	if ( probes < 4 ) {
+		/* the UI scales 640x480 by vidWidth/640, vidHeight/480 */
+		probes++;
+		Com_Printf( "GL probe ui glconfig: %dx%d aspect %f, size %d, at %p; 3.0f*640 = %f, (float)1920 = %f\n",
+			config->vidWidth, config->vidHeight, config->windowAspect, (int)sizeof( *config ),
+			(void *)config, 3.0f * 640.0f, (float)config->vidWidth );
+	}
 }
 
 /*
